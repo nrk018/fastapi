@@ -23,6 +23,9 @@ def test_validation_error_generates_request_id():
     second = client.get("/items/not-an-int")
     assert second.headers["x-request-id"] != response.headers["x-request-id"]
 
+    # A valid request exercises the endpoint and must not be affected.
+    assert client.get("/items/1").status_code == 200
+
 
 def test_custom_request_id_header_case_is_normalized():
     app = FastAPI()
@@ -48,11 +51,12 @@ def test_validation_error_echoes_incoming_request_id():
         return {"item_id": item_id}
 
     client = TestClient(app)
-    response = client.get(
-        "/items/not-an-int", headers={"X-Request-ID": "req-12345"}
-    )
+    response = client.get("/items/not-an-int", headers={"X-Request-ID": "req-12345"})
     assert response.status_code == 422
     assert response.headers["x-request-id"] == "req-12345"
+
+    # A valid request exercises the endpoint and must not be affected.
+    assert client.get("/items/1").status_code == 200
 
 
 def test_validation_error_preserves_custom_exception_headers():
@@ -88,3 +92,6 @@ def test_custom_validation_exception_handler_override():
     assert response.status_code == 400
     assert response.json() == {"custom": True}
     assert "x-request-id" not in response.headers
+
+    # A valid request goes through the normal path, not the custom handler.
+    assert client.get("/items/1").status_code == 200
